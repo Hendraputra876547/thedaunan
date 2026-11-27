@@ -1,0 +1,9 @@
+                       precision    recall  f1-score   support
+
+Potato___Early_blight     0.9329    0.8500    0.8895       180
+ Potato___Late_blight     0.5424    0.7442    0.6275        43
+     Potato___healthy     1.0000    1.0000    1.0000         4
+
+             accuracy                         0.8326       227
+            macro avg     0.8251    0.8647    0.8390       227
+         weighted avg     0.8601    0.8326    0.8418       227

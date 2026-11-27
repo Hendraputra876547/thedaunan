@@ -1,0 +1,19 @@
+                         precision    recall  f1-score   support
+
+                  Apple     0.6747    0.8235    0.7417       136
+              Blueberry     0.7500    0.7551    0.7525       147
+Cherry_(including_sour)     0.5660    0.6667    0.6122        45
+           Corn_(maize)     0.7005    0.9560    0.8085       159
+                  Grape     0.8000    0.6667    0.7273        72
+                  Peach     0.4878    0.6250    0.5479        32
+           Pepper,_bell     0.8302    0.5466    0.6592       161
+                 Potato     0.7514    0.5991    0.6667       227
+              Raspberry     0.9265    0.5780    0.7119       109
+                Soybean     0.9435    0.9435    0.9435       124
+                 Squash     0.9231    0.7742    0.8421        93
+             Strawberry     0.8636    0.7703    0.8143        74
+                 Tomato     0.8016    0.8872    0.8423       665
+
+               accuracy                         0.7808      2044
+              macro avg     0.7707    0.7378    0.7439      2044
+           weighted avg     0.7912    0.7808    0.7770      2044

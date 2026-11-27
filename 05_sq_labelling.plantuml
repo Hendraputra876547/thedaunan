@@ -1,0 +1,60 @@
+@startuml
+skinparam Style strictuml
+skinparam BoxPadding 15
+skinparam ParticipantPadding 10
+
+actor "Administrator" as Admin
+boundary "Dashboard" as View
+control "Kurasi" as Controller
+entity "Model" as Database
+
+activate Admin
+Admin -> View : 1. Mengakses menu "Kurasi Data Citra"
+activate View
+
+View -> Controller : 2. getUncuratedData()
+activate Controller
+
+Controller -> Database : 3. fetchPendingImages()
+activate Database
+Database --> Controller : 4. list<Image, Metadata>
+deactivate Database
+
+Controller --> View : 5. renderDataList()
+deactivate Controller
+View --> Admin : 6. Menampilkan daftar citra daun yang belum divalidasi
+
+loop Untuk setiap citra yang ditinjau
+    Admin -> View : 7.Memeriksa citra dan mencocokkan label penyakit
+    
+    alt Kualitas Baik & Label Valid
+        Admin -> View : 8. Menekan tombol "Setujui (Approve)"
+        View -> Controller : 9. approveImage(imageId, correctLabel)
+        activate Controller
+        Controller -> Database : 10. updateImageStatus(imageId, "Approved", correctLabel)
+        activate Database
+        Database --> Controller : 11. statusUpdated
+        deactivate Database
+        Controller --> View : 12. notifySuccess()
+        deactivate Controller
+        View --> Admin : 13. Menampilkan notifikasi persetujuan berhasil
+
+    else Terdapat Anomali / Label Noise (Misal: Efek NST Buruk)
+        Admin -> View : 8. Menekan tombol "Tolak (Reject)"
+        View -> Controller : 9. rejectImage(imageId)
+        activate Controller
+        Controller -> Database : 10. updateImageStatus(imageId, "Rejected")
+        activate Database
+        Database --> Controller : 11. statusUpdated
+        deactivate Database
+        Controller --> View : 12. notifySuccess()
+        deactivate Controller
+        View --> Admin : 13. Menampilkan notifikasi penolakan & menyembunyikan citra
+    end
+end
+
+Admin -> View : 14. Keluar dari menu Kurasi Data
+View --> Admin : 15. Menampilkan Halaman Utama Dashboard
+deactivate View
+deactivate Admin
+@enduml

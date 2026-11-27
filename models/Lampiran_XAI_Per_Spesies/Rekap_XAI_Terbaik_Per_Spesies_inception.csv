@@ -1,0 +1,28 @@
+Spesies,Skenario,Dataset_Terbaik,Leaf_ID,Kelas,AvgDrop (%),MoRF (%)
+Apple,baseline,PVD-PP,Apple___Cedar_apple_rust:::ba1d31639058daeb,Apple___Cedar_apple_rust,0.0,73.28
+Apple,traditional,PVD-PP,Apple___Cedar_apple_rust:::ba1d31639058daeb,Apple___Cedar_apple_rust,68.47,56.01
+Apple,NST,PVD-PD,Apple___healthy:::96.0,Apple___healthy,0.0,87.41
+Blueberry,baseline,PVD-PD,Blueberry___healthy:::train_7ea3d0dc_5,Blueberry___healthy,0.0,47.68
+Blueberry,traditional,PVD-PD,Blueberry___healthy:::train_684edb46_9,Blueberry___healthy,55.0,55.62
+Blueberry,NST,PVD-PD,Blueberry___healthy:::train_53baf960_1,Blueberry___healthy,0.0,67.51
+Cherry_(including_sour),traditional,PVD-PD,Cherry_(including_sour)___healthy:::105.0,Cherry_(including_sour)___healthy,0.0,47.03
+Cherry_(including_sour),NST,PVD-PD,Cherry_(including_sour)___healthy:::train_a3222b6a_4,Cherry_(including_sour)___healthy,0.0,78.87
+Corn_(maize),baseline,PVD-PD,fallback_R.S_HL 7970,Corn_(maize)___healthy,0.0,86.59
+Corn_(maize),traditional,PVD-CLD,Corn_(maize)___Northern_Leaf_Blight:::corn_57b29cb6,Corn_(maize)___Northern_Leaf_Blight,0.0,89.2
+Corn_(maize),NST,PVD-PD,Corn_(maize)___Northern_Leaf_Blight:::train_885725ae_1,Corn_(maize)___Northern_Leaf_Blight,0.0,87.81
+Grape,traditional,PVD-PD,Grape___healthy:::train_adb0bba5_15,Grape___healthy,0.0,65.73
+Grape,NST,PVD-PD,Grape___Black_rot:::157.0,Grape___Black_rot,0.0,86.32
+Peach,NST,PVD-PD,Peach___healthy:::train_d7193281_7,Peach___healthy,0.0,87.15
+"Pepper,_bell",NST,PVD-PD,"Pepper,_bell___Bacterial_spot:::JR_10.0","Pepper,_bell___Bacterial_spot",0.0,89.64
+Potato,NST,PVD-PD,Potato___Late_blight:::14.0,Potato___Late_blight,0.0,89.46
+Raspberry,baseline,PVD-PD,Raspberry___healthy:::train_dc6b6cfd_7,Raspberry___healthy,0.83,24.05
+Raspberry,traditional,PVD-PD,Raspberry___healthy:::train_7ee30762_3,Raspberry___healthy,0.0,82.62
+Raspberry,NST,PVD-PD,Raspberry___healthy:::train_dc6b6cfd_7,Raspberry___healthy,0.0,86.83
+Soybean,NST,PVD-PD,Soybean___healthy:::222.0,Soybean___healthy,0.0,85.92
+Squash,baseline,PVD-PD,fallback_UMD_Powd.M 0226,Squash___Powdery_mildew,0.0,32.62
+Squash,traditional,PVD-PD,Squash___Powdery_mildew:::train_136d561d,Squash___Powdery_mildew,0.0,84.73
+Squash,NST,PVD-PD,Squash___Powdery_mildew:::train_2aa632dd_2,Squash___Powdery_mildew,0.0,83.8
+Strawberry,NST,PVD-PD,Strawberry___healthy:::93.0,Strawberry___healthy,0.0,85.52
+Tomato,baseline,PVD-TLD,Tomato___Leaf_Mold:::8.0,Tomato___Leaf_Mold,1.67,31.76
+Tomato,traditional,PVD-TLD,Tomato___Leaf_Mold:::TLD_90ce9884,Tomato___Leaf_Mold,0.0,42.26
+Tomato,NST,PVD-PD,Tomato___Early_blight:::18.0,Tomato___Early_blight,0.0,90.25

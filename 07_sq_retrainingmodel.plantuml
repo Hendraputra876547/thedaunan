@@ -1,0 +1,57 @@
+@startuml
+autonumber
+skinparam Style strictuml
+skinparam BoxPadding 15
+skinparam ParticipantPadding 10
+
+actor "Administrator" as Admin
+boundary "Dashboard" as View
+control "Training" as Controller
+entity "Model" as Database
+entity "Hierarchical Model" as Model
+
+activate Admin
+Admin -> View : Menekan tombol "Mulai Pelatihan Ulang (Retrain)"
+activate View
+
+View -> Controller : initiateRetrainingProcess()
+activate Controller
+
+' --- 1. MENGAMBIL DATASET BARU ---
+Controller -> Database : fetchCuratedDataset()
+activate Database
+Database --> Controller : list<Image, Label> (Dataset Terbaru)
+deactivate Database
+
+' --- 2. RESPON ASINKRON KE UI ---
+Controller --> View : status: "Retraining initiated"
+View --> Admin : Menampilkan indikator loading "Sedang melatih model di latar belakang..."
+
+note over Controller, Model
+  Proses pelatihan model (training loop) memakan waktu komputasi yang lama,
+  sehingga dieksekusi secara asinkron (background worker).
+end note
+
+' --- 3. EKSEKUSI PELATIHAN (TRAINING LOOP) ---
+Controller -> Model : executeTrainingScript(dataset, config)
+activate Model
+
+loop Sesuai jumlah Epoch yang ditentukan
+    Model -> Model : forwardPass() & hitung Loss
+    Model -> Model : backwardPass() (Hitung Gradien)
+    Model -> Model : updateWeights() (Perbarui Bobot)
+end
+
+Model --> Controller : trainingMetrics (Akurasi Baru, Loss), newWeights (.pth)
+deactivate Model
+
+' --- 4. SIMPAN BOBOT & NOTIFIKASI UI ---
+Controller -> Controller : saveNewModelWeights(newWeights)
+
+Controller --> View : pushNotification("Retraining Selesai", trainingMetrics)
+View --> Admin : Menampilkan notifikasi sukses & metrik evaluasi model (Akurasi Baru)
+
+deactivate Controller
+deactivate View
+deactivate Admin
+@enduml

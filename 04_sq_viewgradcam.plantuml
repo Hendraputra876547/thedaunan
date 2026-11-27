@@ -1,0 +1,70 @@
+@startuml
+skinparam Style strictuml
+skinparam BoxPadding 15
+skinparam ParticipantPadding 10
+
+actor "User" as User
+boundary "Scanner" as Scanner
+boundary "Hasil" as Hasil
+control "Scanner" as Controller
+control "FastAPI" as API
+entity "Hierarchical Model" as Model
+
+activate User
+User -> Scanner : 1. Menekan tombol "Deteksi Penyakit"
+activate Scanner
+
+Scanner -> Controller : 2. processDetection(imageReady)
+activate Controller
+deactivate Scanner
+
+Controller -> API : 3. HTTP POST /predict (multipart/form-data)
+activate API
+
+API -> API : 4. preprocessImageToTensor()
+
+' --- TAHAP 1: DETEKSI SPESIES ---
+API -> Model : 5. forwardPass(RouterModel, tensor)
+activate Model
+Model --> API : 6. Prediksi Spesies & Confidence Score
+deactivate Model
+
+' --- LOGIKA THRESHOLD 65% ---
+alt Confidence Score < 65%
+    API -> Model : 7..generateGradCAM(RouterModel, predIdx)
+    activate Model
+    Model --> API : 8. Matriks Heatmap (Thermal)
+    deactivate Model
+    
+    API -> API : 9. overlayHeatmapAndEncodeBase64()
+    API --> Controller : 10. JSON Response (Spesies: Unknown, Heatmap Base64)
+    Controller --> Hasil : 11. renderUnknownWithGradCAM(JSON)
+    activate Hasil
+    Hasil --> User : 12. Menampilkan Keterangan "Tidak Dikenali" beserta Visualisasi Grad-CAM
+
+else Confidence Score >= 65%
+    ' --- TAHAP 2: DETEKSI PENYAKIT & XAI ---
+    API -> Model : 7. loadSpecialistModel(speciesName)
+    activate Model
+    API -> Model : 8. forwardPass(SpecialistModel, tensor)
+    Model --> API : 9. Prediksi Penyakit
+    
+    API -> Model : 10. generateGradCAM(SpecialistModel, predIdx)
+    Model --> API : 11. Matriks Heatmap (Thermal)
+    deactivate Model
+    
+    API -> API : 12. overlayHeatmapAndEncodeBase64()
+    API -> API : 13. clearVRAM(empty_cache)
+    
+    API --> Controller : 14. JSON Response (Spesies, Penyakit, Akurasi, Heatmap Base64)
+    deactivate API
+
+    Controller --> Hasil : 15. renderDetectionResult(JSON)
+    deactivate Controller
+
+    Hasil --> User : 16. Menampilkan Label Penyakit, Akurasi, dan Citra Grad-CAM
+    deactivate Hasil
+end
+
+deactivate User
+@enduml

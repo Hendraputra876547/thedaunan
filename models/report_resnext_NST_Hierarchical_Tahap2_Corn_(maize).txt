@@ -1,0 +1,10 @@
+                                                    precision    recall  f1-score   support
+
+Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot     0.3750    0.5714    0.4528        21
+                       Corn_(maize)___Common_rust_     0.8857    0.6596    0.7561        47
+               Corn_(maize)___Northern_Leaf_Blight     0.7059    0.7385    0.7218        65
+                            Corn_(maize)___healthy     0.9167    0.8462    0.8800        26
+
+                                          accuracy                         0.7107       159
+                                         macro avg     0.7208    0.7039    0.7027       159
+                                      weighted avg     0.7498    0.7107    0.7223       159

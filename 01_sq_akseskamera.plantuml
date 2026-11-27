@@ -1,0 +1,62 @@
+@startuml
+skinparam Style strictuml
+skinparam BoxPadding 10
+skinparam ParticipantPadding 10
+
+actor "User" as User
+boundary "Scanner" as Page
+control "Scanner" as Controller
+
+activate User
+User -> Page: 1. Membuka Aplikasi
+activate Page
+
+Page -> Controller: 2. checkCameraPermission()
+activate Controller
+Controller -> Page: 3. requestCameraPermission(false)
+deactivate Controller
+Page -> User: 4. Menampilkan dialog izin akses kamera
+alt Izin Akses Kamera Disetujui
+    User -> Page: 5. Memberikan izin akses kamera
+    Page -> Controller: 6. requestCameraPermission(true)
+    activate Controller
+    Controller -> Page: 7. openCameraView()
+    deactivate Controller
+    Page -> User: 8. Menampilkan antarmuka kamera
+
+else User tidak memberikan akses buka kamera
+    User -> Page: 5. Menolak persetujuan izin akses
+    Page -> Controller: 6. requestCameraPermission(false)
+    activate Controller
+    Controller -> Page: 7. showGalleryFallbackAlert("Silahkan unggah gambar dari galeri")
+    deactivate Controller
+    Page -> User: 8. Menampilkan alert opsi unggah dari galeri
+end
+
+User -> Page: 9. Menekan tombol unggah dari galeri
+Page -> Controller: 10. checkStoragePermission()
+activate Controller
+Controller -> Page: 11. requestStoragePermission(false)
+deactivate Controller
+Page -> User: 12. Menampilkan dialog izin akses galeri
+
+alt Izin Akses Galeri Disetujui
+    User -> Page: 13. Memberikan izin akses galeri
+    Page -> Controller: 14. requestStoragePermission(true)
+    activate Controller
+    Controller -> Page: 15. openGalleryPicker()
+    deactivate Controller
+    Page -> User: 16. Menampilkan pop up pemilih galeri
+
+else User tidak memberikan akses galeri
+    User -> Page: 13. Menolak izin akses galeri
+    Page -> Controller: 14. requestStoragePermission(false)
+    activate Controller
+    Controller -> Page: 15. showExitAppAlert("Aplikasi tidak dapat digunakan")
+    deactivate Controller
+    Page -> User: 16. Menampilkan alert aplikasi tidak dapat digunakan & opsi keluar
+    deactivate Page
+end
+
+deactivate User
+@enduml

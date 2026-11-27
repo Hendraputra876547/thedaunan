@@ -1,0 +1,49 @@
+@startuml
+autonumber
+skinparam Style strictuml
+skinparam BoxPadding 15
+skinparam ParticipantPadding 10
+
+actor "Administrator" as Admin
+boundary "Dashboard" as View
+control "Kurasi" as Controller
+entity "Model" as Database
+
+activate Admin
+Admin -> View : Menekan tombol "Simpan ke Basis Data Permanen"
+activate View
+
+View -> Controller : commitCuratedData()
+activate Controller
+
+' --- PENGEMBALIAN RESPON ASINKRON ---
+Controller --> View : status: "Processing in background" (Async Return)
+View --> Admin : Menampilkan *toast/alert* "Data sedang disimpan di latar belakang..."
+
+' --- PROSES LATAR BELAKANG (BACKGROUND TASK) ---
+note over Controller, Database
+  Proses di bawah ini berjalan secara asinkron (background task)
+  sehingga Administrator tetap bisa menggunakan menu lain.
+end note
+
+Controller -> Database : fetchApprovedImages()
+activate Database
+Database --> Controller : list<ApprovedImage>
+deactivate Database
+
+loop Untuk setiap citra yang telah dikurasi (Approved)
+    Controller -> Database : savePermanentRecord(imageBlob, metadata)
+    activate Database
+    Database -> Database : writeToDisk()
+    Database --> Controller : saveSuccess
+    deactivate Database
+end
+
+' --- NOTIFIKASI PENYELESAIAN ---
+Controller --> View : pushNotification("Penyelesaian Sinkronisasi")
+deactivate Controller
+View --> Admin : Menampilkan notifikasi "Seluruh data berhasil disimpan secara permanen"
+
+deactivate View
+deactivate Admin
+@enduml

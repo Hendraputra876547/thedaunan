@@ -1,0 +1,8 @@
+                   precision    recall  f1-score   support
+
+Grape___Black_rot     0.9459    0.8750    0.9091        40
+  Grape___healthy     0.8571    0.9375    0.8955        32
+
+         accuracy                         0.9028        72
+        macro avg     0.9015    0.9062    0.9023        72
+     weighted avg     0.9065    0.9028    0.9031        72

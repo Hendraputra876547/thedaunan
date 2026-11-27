@@ -1,0 +1,41 @@
+@startuml
+autonumber
+skinparam Style strictuml
+skinparam BoxPadding 15
+skinparam ParticipantPadding 10
+
+actor "User" as User
+boundary "Scanner" as View
+control "Scanner" as Controller
+
+activate User
+User -> View : Mengarahkan kamera ke objek daun
+activate View
+
+View -> Controller : startFrameStream()
+activate Controller
+Controller --> View : renderCameraPreview()
+deactivate Controller
+View --> User : Menampilkan tampilan kamera aktif (Viewfinder)
+
+loop Selama Pengguna Menyesuaikan Posisi Daun
+    User -> View : Mengubah posisi daun agar pas di dalam bingkai
+    View -> Controller : onFramePreviewUpdated()
+    activate Controller
+    Controller --> View : renderScanningOverlay()
+    deactivate Controller
+    View --> User : Menampilkan indikator pemindaian aktif di layar
+end
+
+User -> View : Menekan tombol jepret (Capture Frame)
+View -> Controller : processCapturedImage(rawFrame)
+activate Controller
+
+Controller -> Controller : prepareImageData(rawFrame)
+Controller --> View : notifyImageReady()
+deactivate Controller
+
+View --> User : Menampilkan indikator gambar berhasil dipindai
+deactivate View
+deactivate User
+@enduml

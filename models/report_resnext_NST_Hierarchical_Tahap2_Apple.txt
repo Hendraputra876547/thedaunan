@@ -1,0 +1,9 @@
+                          precision    recall  f1-score   support
+
+      Apple___Apple_scab     0.8182    0.8182    0.8182        33
+Apple___Cedar_apple_rust     0.9091    0.7692    0.8333        39
+         Apple___healthy     0.8857    0.9688    0.9254        64
+
+                accuracy                         0.8750       136
+               macro avg     0.8710    0.8521    0.8590       136
+            weighted avg     0.8760    0.8750    0.8730       136

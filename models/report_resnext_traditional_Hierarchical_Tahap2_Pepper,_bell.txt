@@ -1,0 +1,8 @@
+                               precision    recall  f1-score   support
+
+Pepper,_bell___Bacterial_spot     0.6333    0.8636    0.7308        22
+       Pepper,_bell___healthy     0.9771    0.9209    0.9481       139
+
+                     accuracy                         0.9130       161
+                    macro avg     0.8052    0.8922    0.8395       161
+                 weighted avg     0.9301    0.9130    0.9184       161

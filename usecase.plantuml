@@ -1,0 +1,45 @@
+@startuml
+left to right direction
+skinparam handwritten false
+skinparam ArrowColor Black
+
+' Kustomisasi Warna Biar Estetik
+skinparam usecase {
+    BackgroundColor LightCyan
+    BorderColor DarkCyan
+}
+skinparam actor {
+    BackgroundColor White
+    BorderColor Black
+}
+
+actor "User" as petani
+actor "Administrator" as admin
+
+rectangle "Arsitektur Sistem Deteksi & Maintenance" {
+    ' Use Case Frontend (Petani)
+    usecase "Mengakses Kamera / Galeri" as UC1
+    usecase "Memindai Citra Daun" as UC2
+    usecase "Mendeteksi Citra Daun dari Galeri" as UC3
+    usecase "Melihat Hasil Deteksi & Grad-CAM" as UC4
+    usecase "Menyimpan Citra ke Basis Data" as UC5
+    
+    ' Use Case Maintenance (Admin)
+    usecase "Kurasi & Validasi Data (Labeling)" as UC6
+    usecase "Pelatihan Ulang Model (Retraining)" as UC7
+}
+
+' Relasi Aktor Petani
+petani --> UC1
+petani --> UC2
+petani --> UC3
+
+' Relasi Sistem Backend (Deteksi & Penyimpanan)
+UC2 ..> UC4 : <<include>>
+UC3 ..> UC4 : <<include>>
+
+' Relasi Aktor Admin (Maintenance)
+admin --> UC6
+admin --> UC7
+UC6 ..> UC5 : <<extend>>
+@enduml

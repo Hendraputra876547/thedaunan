@@ -1,0 +1,27 @@
+@startuml
+autonumber
+skinparam Style strictuml
+skinparam BoxPadding 15
+skinparam ParticipantPadding 10
+
+actor "User" as User
+boundary "Scanner" as View
+control "Scanner" as Controller
+
+activate User
+User -> View : Memilih berkas citra daun dari direktori galeri
+activate View
+
+View -> Controller : processSelectedImage(imageFile)
+activate Controller
+
+Controller -> Controller : validateImageFormat(imageFile)
+Controller -> Controller : prepareImageData(imageFile)
+
+Controller --> View : notifyImageReady()
+deactivate Controller
+
+View --> User : Menampilkan pratinjau citra yang dipilih dan siap dideteksi
+deactivate View
+deactivate User
+@enduml
