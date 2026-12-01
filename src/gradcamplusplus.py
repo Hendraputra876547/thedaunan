@@ -988,12 +988,12 @@ def compare_cross_dataset_xai(leaf_id, species_name, single_dataset, model_name=
 def generate_appendix_best_per_scenario_14x4(model_name="inception", search_limit_per_pool=None):
     """
     Menyusun 1 gambar utuh 14 baris (spesies) x 4 kolom = 56 panel:
-      - Kolom 1: Citra Asli (Tanpa Segmentasi) dari sampel rujukan spesies tersebut
-      - Kolom 2: Hasil Terbaik Skenario BASELINE (dicari dari seluruh dataset yg punya spesies tsb)
-      - Kolom 3: Hasil Terbaik Skenario TRADITIONAL (dicari dari seluruh dataset yg punya spesies tsb)
-      - Kolom 4: Hasil Terbaik Skenario NST (dicari dari seluruh dataset yg punya spesies tsb)
+      - Pre-check ketersediaan folder gambar & bobot model per spesies di awal
+      - Kolom 1: Citra Asli (Tanpa Segmentasi)
+      - Kolom 2..4: Hasil Terbaik BASELINE, TRADITIONAL, NST (Lintas Dataset)
     """
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    print(f"⚙️ Device aktif: {device} | Arsitektur: {model_name.upper()}")
     res = 299 if model_name.lower() == 'inception' else 224
     res_str = str(res)
     base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -1007,7 +1007,6 @@ def generate_appendix_best_per_scenario_14x4(model_name="inception", search_limi
         transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
     ])
 
-    # Pemetaan spesies ke daftar dataset sumber yang tersedia
     species_datasets_map = {
         "Apple": ["PVD-PD", "PVD-PP"],
         "Corn_(maize)": ["PVD-PD", "PVD-CLD"],
@@ -1026,12 +1025,16 @@ def generate_appendix_best_per_scenario_14x4(model_name="inception", search_limi
         m.load_state_dict(torch.load(weights_file, map_location=device))
         return m.to(device).eval()
 
-    # Load seluruh CSV test & classes untuk ke-4 dataset
     all_datasets = ["PVD-PD", "PVD-PP", "PVD-CLD", "PVD-TLD"]
+    strategies = ["baseline", "traditional", "NST"]
+    folder_map = {"baseline": "asli", "traditional": "traditional", "NST": "NST"}
+
     test_dfs = {}
     raw_dfs = {}
     classes_map = {}
 
+    # 1. Pre-check & muat CSV test serta referensi kelas
+    print("📂 Memuat file CSV test & referensi kelas...")
     for ds in all_datasets:
         t_seg = os.path.join(base_dir, "..", "data", "06_segmented", "asli", res_str, ds, "test.csv")
         t_raw = os.path.join(base_dir, "..", "data", "04_split", res_str, ds, "test.csv")
@@ -1044,23 +1047,46 @@ def generate_appendix_best_per_scenario_14x4(model_name="inception", search_limi
         if os.path.exists(t_raw):
             raw_dfs[ds] = pd.read_csv(t_raw)
 
-    # Helper lookup gambar aug (traditional / NST) berdasarkan leaf_id pada dataset tertentu
-    def lookup_aug_image(ds, folder_type, leaf_id, fallback_path):
-        for split_name in ["test", "train"]:
-            for fname in [f"{split_name}_segmented_{ds}.csv", f"{split_name}.csv"]:
-                csv_p = os.path.join(base_dir, "..", "data", "06_segmented", folder_type, res_str, ds, fname)
-                if os.path.exists(csv_p):
-                    df_tmp = pd.read_csv(csv_p)
-                    match = df_tmp[df_tmp['leaf_id'] == leaf_id]
-                    if not match.empty:
-                        col = f"segmented_path_{res_str}" if f"segmented_path_{res_str}" in df_tmp.columns else f"processed_path_{res_str}"
-                        cand = str(match.iloc[0][col])
-                        if os.path.exists(cand):
-                            return cand
-        return fallback_path
+    # 2. Pre-index seluruh path gambar dari CSV maupun langsung dari struktur folder fisik
+    print("🗂️ Mengindeks & memverifikasi file gambar fisik per folder & kelas...")
+    aug_lookup_cache = {}
+    physical_class_files = {}  # (ds, folder_type, label) -> list of valid file paths
 
-    # Load semua model [dataset][strategy] sekali saja
-    strategies = ["baseline", "traditional", "NST"]
+    for ds in all_datasets:
+        for folder_type in ["asli", "traditional", "NST"]:
+            # A. Indeks dari CSV
+            for split_name in ["test", "train"]:
+                for fname in [f"{split_name}_segmented_{ds}.csv", f"{split_name}.csv"]:
+                    csv_p = os.path.join(base_dir, "..", "data", "06_segmented", folder_type, res_str, ds, fname)
+                    if os.path.exists(csv_p):
+                        df_tmp = pd.read_csv(csv_p)
+                        col = f"segmented_path_{res_str}" if f"segmented_path_{res_str}" in df_tmp.columns else f"processed_path_{res_str}"
+                        for lid, lbl, p_val in zip(df_tmp['leaf_id'], df_tmp['label'], df_tmp[col]):
+                            if pd.notna(p_val) and os.path.exists(str(p_val)):
+                                key = (ds, folder_type, lid)
+                                if key not in aug_lookup_cache:
+                                    aug_lookup_cache[key] = str(p_val)
+                                physical_class_files.setdefault((ds, folder_type, str(lbl)), []).append(str(p_val))
+
+            # B. Scan folder fisik langsung sebagai cadangan jika path di CSV tidak cocok
+            base_folder = os.path.join(base_dir, "..", "data", "06_segmented", folder_type, res_str, ds)
+            if os.path.isdir(base_folder):
+                for cls_dir in os.listdir(base_folder):
+                    full_cls_dir = os.path.join(base_folder, cls_dir)
+                    if os.path.isdir(full_cls_dir):
+                        imgs = [
+                            os.path.join(full_cls_dir, fn)
+                            for fn in os.listdir(full_cls_dir)
+                            if fn.lower().endswith(('.jpg', '.jpeg', '.png'))
+                        ]
+                        if imgs:
+                            physical_class_files.setdefault((ds, folder_type, cls_dir), []).extend(imgs)
+
+    def lookup_aug_image(ds, folder_type, leaf_id, fallback_path):
+        return aug_lookup_cache.get((ds, folder_type, leaf_id), fallback_path)
+
+    # 3. Pre-check & muat bobot model
+    print("🧠 Memuat bobot model ke memori...")
     loaded_models = {ds: {} for ds in all_datasets}
     for ds in all_datasets:
         if ds not in classes_map:
@@ -1069,10 +1095,36 @@ def generate_appendix_best_per_scenario_14x4(model_name="inception", search_limi
             w_p = os.path.join(models_dir, f"best_{model_name}_{ds}_{strat}.pth")
             if os.path.exists(w_p):
                 loaded_models[ds][strat] = build_model(len(classes_map[ds]), w_p)
+                print(f"   ✔ Loaded: best_{model_name}_{ds}_{strat}.pth")
+            else:
+                print(f"   ⚠️ Bobot tidak ditemukan: {w_p}")
 
     species_list = sorted(test_dfs["PVD-PD"]['species'].unique())
-    summary_logs = []
 
+    # 4. Audit ketersediaan data per spesies sebelum evaluasi Grad-CAM++
+    print("\n🔎 AUDIT KETERSEDIAAN DATA PER SPESIES & SKENARIO:")
+    for sp in species_list:
+        cand_ds = species_datasets_map.get(sp, ["PVD-PD"])
+        status_str = []
+        for strat in strategies:
+            ftype = folder_map[strat]
+            total_valid_files = 0
+            for ds in cand_ds:
+                if ds not in test_dfs:
+                    continue
+                df_p = test_dfs[ds] if ds != "PVD-PD" else test_dfs["PVD-PD"][test_dfs["PVD-PD"]['species'] == sp]
+                base_col = f'segmented_path_{res_str}' if f'segmented_path_{res_str}' in df_p.columns else f'processed_path_{res_str}'
+                valid_csv_cnt = sum(1 for p in df_p[base_col].dropna() if os.path.exists(str(p)))
+                # Hitung juga dari scan folder fisik jika CSV kosong
+                if valid_csv_cnt == 0:
+                    for lbl in classes_map.get(ds, []):
+                        if lbl.startswith(sp + "___") or ds != "PVD-PD":
+                            valid_csv_cnt += len(physical_class_files.get((ds, ftype, lbl), []))
+                total_valid_files += valid_csv_cnt
+            status_str.append(f"{strat.upper()}: {total_valid_files} file")
+        print(f"   • {sp:<24} -> {' | '.join(status_str)}")
+
+    summary_logs = []
     n_rows = len(species_list)
     fig, axes = plt.subplots(n_rows, 4, figsize=(16, 3.3 * n_rows))
     if n_rows == 1:
@@ -1085,45 +1137,55 @@ def generate_appendix_best_per_scenario_14x4(model_name="inception", search_limi
         "4. Terbaik NST\n(Lintas Dataset)"
     ]
 
-    print(f"🚀 Mencari hasil XAI terbaik per skenario untuk {n_rows} spesies di 4 dataset...")
+    print(f"\n🚀 Mulai pencarian XAI terbaik untuk {n_rows} spesies...\n")
 
-    for r_idx, sp in enumerate(species_list):
+    for r_idx, sp in enumerate(species_list, start=1):
         candidate_datasets = species_datasets_map.get(sp, ["PVD-PD"])
         sp_clean = sp.replace("_", " ")
+        print(f"📌 [{r_idx}/{n_rows}] Spesies: {sp_clean} (Pool: {candidate_datasets})")
         best_per_strat = {}
 
-        # Cari pemenang masing-masing skenario (baseline, traditional, NST)
         for strat in strategies:
             best_score = -999.0
             best_item = None
-            
-            # Fallback jika tidak ada satupun yang pred_idx == true_idx:
-            # pilih sampel dengan confidence kelas asli (true_idx) paling tinggi
             fallback_conf = -1.0
             fallback_item = None
-            
-            folder_map = {"baseline": "asli", "traditional": "traditional", "NST": "NST"}
+            ftype = folder_map[strat]
 
             for ds in candidate_datasets:
                 m = loaded_models.get(ds, {}).get(strat)
                 if m is None or ds not in test_dfs:
                     continue
 
-                df_pool = test_dfs[ds] if ds != "PVD-PD" else test_dfs["PVD-PD"][test_dfs["PVD-PD"]['species'] == sp]
-                if search_limit_per_pool is not None and len(df_pool) > search_limit_per_pool:
-                    df_sub = df_pool.sample(search_limit_per_pool, random_state=42)
-                else:
-                    df_sub = df_pool # Cek SEMUA sampel spesies tsb agar pasti ketemu!
-
                 cls_list = classes_map[ds]
+                df_pool = test_dfs[ds] if ds != "PVD-PD" else test_dfs["PVD-PD"][test_dfs["PVD-PD"]['species'] == sp]
 
-                for _, row in df_sub.iterrows():
-                    base_col = f'segmented_path_{res_str}' if f'segmented_path_{res_str}' in row and pd.notna(row[f'segmented_path_{res_str}']) else f'processed_path_{res_str}'
-                    base_path = str(row[base_col])
-                    if not os.path.exists(base_path):
-                        continue
+                # Kumpulkan kandidat (eval_img_path, leaf_id, label) dari CSV, ditambah scan folder fisik jika perlu
+                candidates = []
+                base_col = f'segmented_path_{res_str}' if f'segmented_path_{res_str}' in df_pool.columns else f'processed_path_{res_str}'
+                for _, row in df_pool.iterrows():
+                    bp = str(row[base_col]) if pd.notna(row[base_col]) else ""
+                    ep = lookup_aug_image(ds, ftype, row['leaf_id'], bp)
+                    if ep and os.path.exists(ep):
+                        candidates.append((ep, row['leaf_id'], str(row['label'])))
 
-                    eval_img_path = lookup_aug_image(ds, folder_map[strat], row['leaf_id'], base_path)
+                # Jika CSV tidak menemukan file fisik sama sekali, ambil langsung dari folder fisik kelas
+                if not candidates:
+                    for lbl in cls_list:
+                        if ds != "PVD-PD" or lbl.startswith(sp + "___"):
+                            for fp in physical_class_files.get((ds, ftype, lbl), []):
+                                candidates.append((fp, os.path.basename(fp), lbl))
+
+                if search_limit_per_pool is not None and len(candidates) > search_limit_per_pool:
+                    candidates = candidates[:search_limit_per_pool]
+
+                pbar = tqdm(
+                    candidates,
+                    total=len(candidates),
+                    desc=f"   ↳ {strat.upper():<11} | {ds:<7}",
+                    leave=False
+                )
+                for eval_img_path, lid, lbl in pbar:
                     tensor = eval_tf(Image.open(eval_img_path).convert('RGB')).unsqueeze(0).to(device)
 
                     with torch.no_grad():
@@ -1132,10 +1194,10 @@ def generate_appendix_best_per_scenario_14x4(model_name="inception", search_limi
                             out = out[0]
                         probs = torch.nn.functional.softmax(out, dim=1)
                         pred_idx = out.argmax(dim=1).item()
-                        true_idx = cls_list.index(row['label'])
+                        true_idx = cls_list.index(lbl)
                         true_conf = probs[0, true_idx].item()
 
-                    # 1. Prioritas Utama: Terprediksi BENAR (pred_idx == true_idx)
+                    # 1. Prioritas Utama: Terprediksi BENAR
                     if pred_idx == true_idx:
                         ad, mf = evaluate_single_image_xai(m, tensor, pred_idx, res)
                         if ad is not None and (mf - ad) > best_score:
@@ -1144,34 +1206,40 @@ def generate_appendix_best_per_scenario_14x4(model_name="inception", search_limi
                             _, ov = overlay_heatmap(eval_img_path, hm, res)
                             best_item = {
                                 "dataset": ds,
-                                "leaf_id": row['leaf_id'],
-                                "label": row['label'],
+                                "leaf_id": lid,
+                                "label": lbl,
                                 "avg_drop": ad,
                                 "morf": mf,
                                 "overlay": ov,
                                 "status": "Benar"
                             }
+                            pbar.set_postfix({"best": f"{best_score:.1f}", "AD": f"{ad:.1f}%", "MoRF": f"{mf:.1f}%"})
 
-                    # 2. Cadangan (Fallback): Confidence kelas asli tertinggi jika belum ada yang benar
+                    # 2. Fallback: Pilih confidence kelas asli tertinggi & pastikan heatmap tetap di-generate
                     elif best_item is None and true_conf > fallback_conf:
+                        fallback_conf = true_conf
                         ad, mf = evaluate_single_image_xai(m, tensor, true_idx, res)
-                        if ad is not None:
-                            fallback_conf = true_conf
-                            hm = GradCAMPlusPlus(m).generate_heatmap(tensor, class_idx=true_idx)
-                            _, ov = overlay_heatmap(eval_img_path, hm, res)
-                            fallback_item = {
-                                "dataset": ds,
-                                "leaf_id": row['leaf_id'],
-                                "label": row['label'],
-                                "avg_drop": ad,
-                                "morf": mf,
-                                "overlay": ov,
-                                "status": "Fallback"
-                            }
+                        hm = GradCAMPlusPlus(m).generate_heatmap(tensor, class_idx=true_idx)
+                        _, ov = overlay_heatmap(eval_img_path, hm, res)
+                        fallback_item = {
+                            "dataset": ds,
+                            "leaf_id": lid,
+                            "label": lbl,
+                            "avg_drop": ad if ad is not None else 0.0,
+                            "morf": mf if mf is not None else 0.0,
+                            "overlay": ov,
+                            "status": f"Fallback (conf={true_conf*100:.1f}%)"
+                        }
 
-            best_per_strat[strat] = best_item if best_item is not None else fallback_item
+            chosen = best_item if best_item is not None else fallback_item
+            best_per_strat[strat] = chosen
+            if chosen:
+                print(f"   ✔ {strat.upper():<11} -> [{chosen['dataset']}] {chosen['leaf_id']} ({chosen['status']}) | AD: {chosen['avg_drop']:.2f}%, MoRF: {chosen['morf']:.2f}%")
+            else:
+                print(f"   ⚠️ {strat.upper():<11} -> Folder/file gambar tidak ditemukan di disk")
 
-        # Kolom 0: Citra Asli (diambil dari pemenang Traditional, atau Baseline jika Traditional kosong)
+        # Plotting ke grid
+        grid_r = r_idx - 1
         ref_item = best_per_strat.get("traditional") or best_per_strat.get("baseline") or best_per_strat.get("NST")
         if ref_item:
             ref_ds = ref_item['dataset']
@@ -1181,20 +1249,20 @@ def generate_appendix_best_per_scenario_14x4(model_name="inception", search_limi
             if not r_match.empty:
                 r_col = f'processed_path_{res_str}' if f'processed_path_{res_str}' in r_match.columns else 'image_path'
                 raw_p = str(r_match.iloc[0][r_col])
-                img_raw, _ = overlay_heatmap(raw_p, np.zeros((7, 7)), res)
-                axes[r_idx, 0].imshow(img_raw)
-        axes[r_idx, 0].set_ylabel(sp_clean, fontsize=10, fontweight='bold', rotation=90, labelpad=8)
-        axes[r_idx, 0].set_xticks([])
-        axes[r_idx, 0].set_yticks([])
-        for spine in axes[r_idx, 0].spines.values():
+                if os.path.exists(raw_p):
+                    img_raw, _ = overlay_heatmap(raw_p, np.zeros((7, 7)), res)
+                    axes[grid_r, 0].imshow(img_raw)
+        axes[grid_r, 0].set_ylabel(sp_clean, fontsize=10, fontweight='bold', rotation=90, labelpad=8)
+        axes[grid_r, 0].set_xticks([])
+        axes[grid_r, 0].set_yticks([])
+        for spine in axes[grid_r, 0].spines.values():
             spine.set_visible(False)
 
-        # Kolom 1..3: Plot pemenang Baseline, Traditional, NST
         for c_idx, strat in enumerate(strategies, start=1):
-            ax = axes[r_idx, c_idx]
+            ax = axes[grid_r, c_idx]
             item = best_per_strat.get(strat)
             if item is None:
-                ax.text(0.5, 0.5, "No Valid Sample", ha='center', va='center', fontsize=9)
+                ax.text(0.5, 0.5, "File Gambar Tidak Ada", ha='center', va='center', fontsize=9)
                 ax.axis('off')
                 continue
 
@@ -1212,12 +1280,12 @@ def generate_appendix_best_per_scenario_14x4(model_name="inception", search_limi
                 "Dataset_Terbaik": item['dataset'],
                 "Leaf_ID": item['leaf_id'],
                 "Kelas": item['label'],
+                "Status": item['status'],
                 "AvgDrop (%)": round(item['avg_drop'], 2),
                 "MoRF (%)": round(item['morf'], 2)
             })
 
-        print(f"  ✅ {sp_clean} selesai diproses.")
-
+    print("\n🎨 Merender & menyimpan gambar utuh resolusi 300 DPI...")
     for c_idx, h_text in enumerate(col_headers):
         axes[0, c_idx].annotate(
             h_text, xy=(0.5, 1.22), xytext=(0, 0),
@@ -1237,7 +1305,7 @@ def generate_appendix_best_per_scenario_14x4(model_name="inception", search_limi
     plt.close(fig)
 
     pd.DataFrame(summary_logs).to_csv(os.path.join(appendix_dir, f"Rekap_XAI_Terbaik_Per_Spesies_{model_name}.csv"), index=False)
-    print(f"\n🎉 Gambar utuh 14x4 (56 panel) tersimpan di: {out_img}")
+    print(f"🎉 Gambar utuh 14x4 (56 panel) tersimpan di: {out_img}")
 
     for ds_models in loaded_models.values():
         for m in ds_models.values():
