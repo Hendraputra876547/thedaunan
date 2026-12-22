@@ -208,6 +208,23 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         // 2. FLOATING KONTROL FLASH & SWITCH KAMERA (POJOK KANAN ATAS)
         Positioned(
           top: 16,
+          right: 16,
+          child: Row(
+            children: [
+              _circleIconBtn(
+                icon: _isFlashOn ? Icons.flash_on : Icons.flash_off,
+                onTap: _toggleFlash,
+              ),
+              const SizedBox(width: 10),
+              _circleIconBtn(
+                icon: Icons.cameraswitch_outlined,
+                onTap: _switchCamera,
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          top: 16,
           left: 16,
           right: 112,
           child: Container(
