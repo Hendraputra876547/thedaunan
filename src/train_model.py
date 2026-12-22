@@ -30,24 +30,39 @@ from normalisasi import PlantDataset, data_transforms
 # 1. MODIFIKASI DATASET UNTUK HIERARKIS (LENGKAP)
 # ==========================================
 class HierarchicalDataset(Dataset):
-    def __init__(self, csv_file, resolution, transform=None, mode='stage1', target_species=None):
+    def __init__(self, csv_file, resolution, transform=None, mode='pathogen', target_species=None, target_pathogen=None):
+        """
+        mode:
+          - 'pathogen': Tahap 1 per spesies -> prediksi pathogen_group (Healthy/Fungi/Bacteria/Virus/Pest)
+          - 'disease' : Tahap 2 per spesies & patogen -> prediksi disease spesifik
+        """
         self.df = pd.read_csv(csv_file)
         self.resolution = resolution
         self.transform = transform
-        
-        # Ekstrak otomatis: 'Tomato___Late_blight' -> 'Tomato' & 'Late_blight'
-        self.df[['species', 'disease']] = self.df['label'].str.split('___', expand=True)
-        
-        if mode == 'stage1':
-            self.labels = self.df['species'].unique()
-            self.target_col = 'species'
-        elif mode == 'stage2':
-            # Filter baris HANYA untuk spesies yang ditargetkan
+
+        # Pastikan kolom spesies tersedia
+        if 'crop' in self.df.columns:
+            self.df['species'] = self.df['crop']
+        elif 'hierarchical_label' in self.df.columns:
+            self.df[['species', 'pathogen_group', 'disease']] = self.df['hierarchical_label'].str.split('___', expand=True)
+        else:
+            self.df[['species', 'disease']] = self.df['label'].str.split('___', expand=True)
+
+        # Filter berdasarkan spesies (wajib karena pre-selection di awal)
+        if target_species is not None:
             self.df = self.df[self.df['species'] == target_species].reset_index(drop=True)
-            self.labels = self.df['label'].unique() 
-            self.target_col = 'label'
-            
-        self.label_map = {label: idx for idx, label in enumerate(sorted(self.labels))}
+
+        if mode == 'pathogen':
+            self.target_col = 'pathogen_group'
+        elif mode == 'disease':
+            if target_pathogen is not None:
+                self.df = self.df[self.df['pathogen_group'] == target_pathogen].reset_index(drop=True)
+            self.target_col = 'disease'
+        else:
+            raise ValueError("mode harus 'pathogen' atau 'disease'")
+
+        self.labels = sorted(self.df[self.target_col].unique())
+        self.label_map = {label: idx for idx, label in enumerate(self.labels)}
         self.num_classes = len(self.labels)
 
     def __len__(self):
@@ -55,23 +70,21 @@ class HierarchicalDataset(Dataset):
 
     def __getitem__(self, idx):
         row = self.df.iloc[idx]
-        
-        # Prioritas Load Path
+
+        # Prioritas path gambar
         col_seg = f'segmented_path_{self.resolution}'
         col_aug = f'augmented_path_{self.resolution}'
         col_pro = f'processed_path_{self.resolution}'
-        
-        if col_seg in row and pd.notna(row[col_seg]) and row[col_seg] != "None":
+
+        if col_seg in row and pd.notna(row[col_seg]) and str(row[col_seg]).lower() != "none":
             raw_path = str(row[col_seg])
-        elif col_aug in row and pd.notna(row[col_aug]) and row[col_aug] != "None":
+        elif col_aug in row and pd.notna(row[col_aug]) and str(row[col_aug]).lower() != "none":
             raw_path = str(row[col_aug])
         else:
             raw_path = str(row[col_pro])
-            
-        # Translasi Path (Colab vs Lokal)
-        import sys, os
+
+        # Translasi Path (Kaggle vs Lokal)
         from PIL import Image
-        img_path = raw_path
         linux_path = raw_path.replace('\\', '/')
         if os.path.exists('/kaggle'):
             base_kaggle = "/kaggle/input/datasets/yanmarhendraputra"
@@ -81,24 +94,16 @@ class HierarchicalDataset(Dataset):
             elif '/asli/' in linux_path:
                 sub = 'asli' + linux_path.split('/asli')[-1]
                 img_path = f"{base_kaggle}/segmented-asli/{sub}"
-        elif 'google.colab' in sys.modules or os.path.exists('/content'):
-            if '/data/' in linux_path:
-                relative_path = linux_path.split('/data/')[-1]
-            elif '06_segmented' in linux_path:
-                relative_path = '06_segmented' + linux_path.split('06_segmented')[-1]
             else:
-                relative_path = linux_path
-            img_path = f"/content/data/{relative_path}"
+                img_path = linux_path
+        else:
+            img_path = raw_path
 
-        # Buka Gambar dan Transform
         image = Image.open(img_path).convert('RGB')
         if self.transform:
             image = self.transform(image)
-            
-        # Ambil Teks Label sesuai mode (Spesies atau Penyakit Lengkap)
-        label_text = row[self.target_col]
-        label_idx = self.label_map[label_text]
-            
+
+        label_idx = self.label_map[row[self.target_col]]
         return image, label_idx
     
 def evaluate_hierarchical_testing(model, val_loader, device, class_names, tahap="Tahap1", model_name="ResNeXt", models_dir="Models"):

@@ -1,5 +1,27 @@
 [
   {
+    "id": "ff2cf750ae",
+    "timestamp": "2026-12-21 08:41:45",
+    "species": "Tomato",
+    "species_confidence": 90.53,
+    "disease": "Leaf Mold",
+    "disease_confidence": 70.54,
+    "needs_admin_review": true,
+    "original_filename": "ff2cf750ae_orig.jpg",
+    "heatmap_filename": "ff2cf750ae_gradcam.jpg"
+  },
+  {
+    "id": "a37549d792",
+    "timestamp": "2026-12-21 08:18:13",
+    "species": "Corn (maize)",
+    "species_confidence": 74.06,
+    "disease": "Cercospora leaf spot Gray leaf spot",
+    "disease_confidence": 55.8,
+    "needs_admin_review": true,
+    "original_filename": "a37549d792_orig.jpg",
+    "heatmap_filename": "a37549d792_gradcam.jpg"
+  },
+  {
     "id": "aa43ffb61e",
     "timestamp": "2026-11-23 11:01:18",
     "species": "Tomato",
