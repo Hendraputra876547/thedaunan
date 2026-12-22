@@ -66,6 +66,103 @@ class _ResultScreenState extends State<ResultScreen> {
     'Orange': 'Jeruk',
   };
 
+  static const Map<String, String> _indonesianDisease = {
+    'healthy': 'Daun Sehat',
+    'early blight': 'Bercak Kering (Early Blight)',
+    'late blight': 'Hawar Daun / Busuk Daun (Late Blight)',
+    'northern leaf blight': 'Hawar Daun Utara',
+    'common rust': 'Karat Daun Jagung',
+    'cedar apple rust': 'Karat Daun Apel',
+    'apple scab': 'Kudis Daun Apel',
+    'black rot': 'Busuk Hitam',
+    'bacterial spot': 'Bercak Bakteri',
+    'septoria leaf spot': 'Bercak Daun Septoria',
+    'leaf mold': 'Jamur Daun (Leaf Mold)',
+    'target spot': 'Bercak Target',
+    'powdery mildew': 'Embun Tepung',
+    'leaf scorch': 'Hangus Daun',
+    'yellow leaf curl virus': 'Virus Keriting Kuning (TYLCV)',
+    'mosaic virus': 'Virus Mosaik',
+    'spider mites': 'Tungau Laba-Laba',
+  };
+
+  String _translateDisease(String rawDisease) {
+    final key = rawDisease.trim().toLowerCase();
+    for (final entry in _indonesianDisease.entries) {
+      if (key.contains(entry.key)) return entry.value;
+    }
+    return rawDisease;
+  }
+
+  // Rekomendasi Penanganan Terpadu (IDM) berdasarkan kelompok patogen
+  Map<String, dynamic> _getManagementAdvice(String rawDisease) {
+    final lower = rawDisease.toLowerCase();
+
+    if (lower.contains('healthy') || lower.contains('sehat')) {
+      return {
+        'patogen': 'Kondisi Normal (Tidak Terinfeksi)',
+        'color': const Color(0xFF15803D),
+        'bg': const Color(0xFFF0FDF4),
+        'steps': [
+          'Lanjutkan perawatan rutin: penyiraman secukupnya dan pemupukan berimbang.',
+          'Jaga kebersihan lahan serta jarak tanam agar sirkulasi udara tetap baik.',
+          'Lakukan pemantauan berkala untuk deteksi dini gejala penyakit.',
+        ],
+      };
+    }
+
+    if (lower.contains('virus') || lower.contains('mosaic') || lower.contains('curl')) {
+      return {
+        'patogen': 'Virus (Tidak Mempan Pestisida Kimia)',
+        'color': const Color(0xFFB45309),
+        'bg': const Color(0xFFFFFBEB),
+        'steps': [
+          'Segera cabut dan musnahkan tanaman yang terinfeksi berat agar tidak menular.',
+          'Kendalikan serangga vektor penular (seperti kutu kebul atau kutu daun) dan pasang mulsa/perangkap.',
+          'Gunakan benih tahan virus dan lakukan rotasi tanaman beda famili pada musim tanam berikutnya.',
+        ],
+      };
+    }
+
+    if (lower.contains('bacterial') || lower.contains('bakteri')) {
+      return {
+        'patogen': 'Bakteri',
+        'color': const Color(0xFFDC2626),
+        'bg': const Color(0xFFFEF2F2),
+        'steps': [
+          'Pangkas dan buang bagian daun yang bergejala; sterilkan alat pangkas sebelum dipakai ulang.',
+          'Hindari penyiraman dari atas tajuk agar percikan air tidak menyebarkan bakteri.',
+          'Pertimbangkan bakterisida sesuai dosis anjuran (misal berbahan aktif tembaga) atau agens hayati, serta rotasi tanaman.',
+        ],
+      };
+    }
+
+    if (lower.contains('mite') || lower.contains('tungau')) {
+      return {
+        'patogen': 'Hama / Tungau',
+        'color': const Color(0xFF9333EA),
+        'bg': const Color(0xFFFAF5FF),
+        'steps': [
+          'Semprot bagian bawah daun dengan aliran air atau larutan sabun nabati/pestisida botani.',
+          'Jaga kelembapan lahan yang seimbang dan bersihkan gulma di sekitar tanaman.',
+          'Gunakan akarisida secara bijak hanya jika populasi sudah melebihi ambang batas.',
+        ],
+      };
+    }
+
+    // Default: Jamur (blight, rust, spot, scab, rot, mildew, mold, scorch)
+    return {
+      'patogen': 'Jamur (Fungi)',
+      'color': const Color(0xFF0369A1),
+      'bg': const Color(0xFFF0F9FF),
+      'steps': [
+        'Pangkas daun yang terinfeksi parah dan jaga sanitasi lingkungan agar spora tidak menyebar.',
+        'Atur jarak tanam dan sirkulasi udara untuk menekan kelembapan berlebih.',
+        'Gunakan fungisida sesuai anjuran atau integrasikan dengan agens hayati seperti Trichoderma; lakukan rotasi tanaman beda famili.',
+      ],
+    };
+  }
+
   String _translateSpecies(String rawSpecies) {
     final trimmed = rawSpecies.trim();
     return _indonesianSpecies[trimmed] ?? trimmed;
@@ -172,6 +269,9 @@ class _ResultScreenState extends State<ResultScreen> {
     final String scientificName =
         _scientificSpecies[rawSpecies.trim()] ?? 'Spesies Teridentifikasi';
     final String disease = (data['disease'] ?? 'Tidak Dikenali').toString();
+    final String diseaseId = _translateDisease(disease);
+    final advice = _getManagementAdvice(disease);
+    final List<String> adviceSteps = advice['steps'] as List<String>;
     final double confidence =
         double.tryParse('${data['disease_confidence'] ?? 0}') ?? 0.0;
     final bool isAccepted = confidence >= 65.0;
@@ -369,7 +469,7 @@ class _ResultScreenState extends State<ResultScreen> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    disease,
+                                    diseaseId,
                                     style: const TextStyle(
                                       fontSize: 21,
                                       fontWeight: FontWeight.bold,
@@ -377,6 +477,17 @@ class _ResultScreenState extends State<ResultScreen> {
                                       color: Color(0xFF1E293B),
                                     ),
                                   ),
+                                  if (diseaseId != disease) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      disease,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontStyle: FontStyle.italic,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -506,6 +617,99 @@ class _ResultScreenState extends State<ResultScreen> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // 2B. KARTU REKOMENDASI PENANGANAN TERPADU (IDM)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.04),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.healing_outlined, size: 17, color: Color(0xFF146C43)),
+                          SizedBox(width: 6),
+                          Text(
+                            'Rekomendasi Penanganan',
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF1E293B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: advice['bg'] as Color,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Kelompok Patogen: ${advice['patogen']}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: advice['color'] as Color,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ...adviceSteps.map(
+                    (step) => Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(top: 5),
+                            child: Icon(Icons.circle, size: 6, color: Color(0xFF146C43)),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              step,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.4,
+                                color: Colors.grey.shade800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Catatan: Gunakan pestisida kimia secara bijak sesuai dosis anjuran agar tidak memicu resistensi patogen.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontStyle: FontStyle.italic,
+                      color: Colors.grey.shade600,
                     ),
                   ),
                 ],

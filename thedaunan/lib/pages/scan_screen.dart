@@ -17,10 +17,23 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   List<CameraDescription> _cameras = [];
   int _selectedCameraIdx = 0;
   bool _isCameraReady = false;
-  bool _isInitializingCamera = false; // <-- TAMBAHAN: cegah double init
+  bool _isInitializingCamera = false; 
   bool _isFlashOn = false;
   bool _isProcessing = false;
   final ImagePicker _picker = ImagePicker();
+  String? _selectedSpecies;
+  static const List<Map<String, String?>> _speciesOptions = [
+  {'label': 'Otomatis', 'value': null},
+  {'label': 'Tomat', 'value': 'Tomato'},
+  {'label': 'Kentang', 'value': 'Potato'},
+  {'label': 'Jagung', 'value': 'Corn (maize)'},
+  {'label': 'Apel', 'value': 'Apple'},
+  {'label': 'Anggur', 'value': 'Grape'},
+  {'label': 'Paprika', 'value': 'Pepper, bell'},
+  {'label': 'Stroberi', 'value': 'Strawberry'},
+  {'label': 'Ceri', 'value': 'Cherry'},
+  {'label': 'Persik', 'value': 'Peach'},
+];
 
   @override
   void initState() {
@@ -143,7 +156,10 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
 
   Future<void> _sendToBackend(File imageFile) async {
     try {
-      final result = await ApiService.predictDisease(imageFile);
+      final result = await ApiService.predictDisease(
+        imageFile,
+        selectedSpecies: _selectedSpecies,
+      );
       if (!mounted) return;
       await Navigator.push(
         context,
@@ -192,19 +208,37 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         // 2. FLOATING KONTROL FLASH & SWITCH KAMERA (POJOK KANAN ATAS)
         Positioned(
           top: 16,
-          right: 16,
-          child: Row(
-            children: [
-              _circleIconBtn(
-                icon: _isFlashOn ? Icons.flash_on : Icons.flash_off,
-                onTap: _toggleFlash,
+          left: 16,
+          right: 112,
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.55),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white.withOpacity(0.25)),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String?>(
+                value: _selectedSpecies,
+                dropdownColor: const Color(0xFF1E293B),
+                icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white, size: 20),
+                isExpanded: true,
+                style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
+                items: _speciesOptions.map((opt) {
+                  return DropdownMenuItem<String?>(
+                    value: opt['value'],
+                    child: Text(
+                      opt['value'] == null ? 'Tanaman: Otomatis' : 'Tanaman: ${opt['label']}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                }).toList(),
+                onChanged: _isProcessing
+                    ? null
+                    : (val) => setState(() => _selectedSpecies = val),
               ),
-              const SizedBox(width: 10),
-              _circleIconBtn(
-                icon: Icons.cameraswitch_outlined,
-                onTap: _switchCamera,
-              ),
-            ],
+            ),
           ),
         ),
 

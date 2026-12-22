@@ -17,13 +17,19 @@ class ApiService {
   // 1. PREDIKSI PENYAKIT TANAMAN
   // ==========================================
   static Future<Map<String, dynamic>> predictDisease(
-    File imageFile,
-  ) async {
+    File imageFile, {
+    String? selectedSpecies,
+  }) async {
     final uri = Uri.parse('$baseUrl/predict');
 
     final request = http.MultipartRequest('POST', uri);
 
     request.headers.addAll(headers);
+
+    // Kirim pilihan spesies manual jika pengguna memilihnya (bukan otomatis)
+    if (selectedSpecies != null && selectedSpecies.isNotEmpty) {
+      request.fields['species'] = selectedSpecies;
+    }
 
     request.files.add(
       await http.MultipartFile.fromPath(
